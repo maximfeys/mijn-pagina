@@ -1,0 +1,13 @@
+// Bewaart de loopapp zelf op de iPhone, zodat ze meteen opent, ook zonder internet. Zelfde aanpak als sw.js van de suikerapp.
+// wolk.py vult de versie en de vingerafdrukken in bij het publiceren. Je cijfers (data.json) gaan hier gewoon voorbij.
+const VERSIE="c379085b1d20",HASH={"index.html": "91bfa18460ee2cf4246917d6ad25fa6ffd75cf7c452d0a54406980f814f3a4fa", "app.js": "7ebfe67a31747703eaf9df770edf03d6c602e844b426026ee7b38605f517cf7a", "zones.js": "f495356ef432d7aae3aa7e5ebdf02eb5213e7f7b9fd4b227233cd5364eaa6202", "plan.js": "48e76c94ba4ac206137c98bccd4ba42f3d6b4ebcbde6be0ed22cc0529bed7ca5", "suiker.js": "3ab3c03bcff28fabcfeb34c1dcd803742c9e80a4ebe948765026f6cadf65bf8b", "beeld.js": "93a9d246e5bbf0aaa9f30058d2ab5805e37583fa6fbaf621f416c04d6f0d27ab", "wk.js": "0feb23bb8e78410f538bb773cd5e8fb69fbbaaca9aebc119dcb975f9306b1370", "archivo.woff2": "177f7c062079ae0e48f000c7130362e49d7a09e109dc1833b8fa2dee1613136c", "manifest.json": "8071c43444f4683afaccb6a1b4edcc72b8605f7ae454c638f26ab6c2cae134de", "icon.png": "4c08a1b281747d7a9cb9aad201cb00fd166d7c138816a6dba450f22d6752bea7"},NAAM="loop-"+VERSIE;
+const adres=function(n){return new URL(n,self.registration.scope).href};
+async function haal(n){const r=await fetch(adres(n)+"?v="+VERSIE,{cache:"reload"});if(!r.ok)throw new Error(n);const b=await r.arrayBuffer(),
+ h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),function(x){return x.toString(16).padStart(2,"0")}).join("");
+ if(h!==HASH[n])throw new Error("oude kopie van "+n);return new Response(b,{headers:{"Content-Type":r.headers.get("Content-Type")||""}})}
+// Alles of niets: lukt een bestand niet, dan blijft de vorige versie werken. Daarna neemt ze over; de app herlaadt pas als niets openstaat.
+self.addEventListener("install",function(e){e.waitUntil((async function(){const n=Object.keys(HASH),l=await Promise.all(n.map(haal)),c=await caches.open(NAAM);await Promise.all(n.map(function(x,i){return c.put(adres(x),l[i])}));await self.skipWaiting()})())});
+self.addEventListener("activate",function(e){e.waitUntil((async function(){for(const k of await caches.keys())if(k.indexOf("loop-")===0&&k!==NAAM)await caches.delete(k);await self.clients.claim()})())});
+self.addEventListener("fetch",function(e){const u=new URL(e.request.url),s=self.registration.scope;if(e.request.method!=="GET"||(u.origin+u.pathname).indexOf(s)!==0)return;
+ const n=(u.origin+u.pathname).slice(s.length)||"index.html";if(!Object.prototype.hasOwnProperty.call(HASH,n))return;
+ e.respondWith(caches.open(NAAM).then(function(c){return c.match(adres(n))}).then(function(r){return r||fetch(e.request)}))});
